@@ -379,9 +379,8 @@ const server = http.createServer(async (req, res) => {
 
   // статикалық файлдар:  /  — басты бет,  /play?room=…  — оқушы,  /teacher?room=…  — мұғалім
   let file = p === '/' ? 'index.html' : p === '/play' ? 'student.html' : p === '/teacher' ? 'teacher.html' : p.slice(1);
-  file = path.normalize(file).replace(/^(\.\.[/\\])+/, '');
-  const full = path.join(__dirname, 'public', file);
-  if (!full.startsWith(path.join(__dirname, 'public'))) { res.writeHead(403); return res.end(); }
+  const full = resolveStatic(file);
+  if (!full) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Бет табылмады'); }
   fs.readFile(full, (err, data) => {
     if (err) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Бет табылмады'); }
     const ext = path.extname(full);
@@ -389,6 +388,23 @@ const server = http.createServer(async (req, res) => {
     res.end(data);
   });
 });
+
+// Файлды табу: алдымен public/ папкасынан, ол жоқ болса — жоба папкасынан
+// (GitHub-қа жүктегенде папкалар «жайылып» кетсе де сайт жұмыс істейді).
+const ROOT = __dirname, PUB = path.join(__dirname, 'public');
+const WEB_FILES = new Set(['index.html', 'student.html', 'teacher.html', 'qrcode.js', 'robot3d.js', 'world3d.js',
+  'three.module.min.js', 'OrbitControls.js', 'RoundedBoxGeometry.js']);
+function resolveStatic(file) {
+  const rel = path.normalize(file).replace(/^(\.\.[/\\])+/, '');
+  const inPub = path.join(PUB, rel);
+  if (inPub.startsWith(PUB + path.sep) && fs.existsSync(inPub) && fs.statSync(inPub).isFile()) return inPub;
+  const base = path.basename(rel);
+  if (!WEB_FILES.has(base)) return null;
+  for (const c of [path.join(ROOT, rel), path.join(ROOT, base), path.join(PUB, base)]) {
+    if (c.startsWith(ROOT + path.sep) && fs.existsSync(c) && fs.statSync(c).isFile()) return c;
+  }
+  return null;
+}
 
 // ---------- Онлайн режим: Cloudflare туннелі (өз компьютеріңізден) ----------
 function startTunnel() {
