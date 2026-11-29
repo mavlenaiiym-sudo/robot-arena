@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Робот Арена — мұғалім экраны</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤖</text></svg>">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #dfe8f6; color: #fff; }
+  #view { position: fixed; inset: 0; }
+  #view canvas { display: block; }
+  .glass { background: rgba(22,30,58,.86); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 40px rgba(20,30,60,.25); }
+  .top { position: fixed; top: 14px; left: 14px; right: 14px; display: flex; align-items: center; gap: 10px; z-index: 2; pointer-events: none; }
+  .top > * { pointer-events: auto; }
+  .logo { font-weight: 900; font-size: 22px; letter-spacing: .5px; padding: 10px 16px; border-radius: 16px; }
+  .logo span { color: #ffd23f; }
+  .pill { border-radius: 999px; padding: 9px 15px; font-weight: 700; font-size: 15px; }
+  .sp { flex: 1; }
+  button { font: inherit; font-weight: 800; font-size: 16px; border: 0; border-radius: 14px; padding: 11px 18px; background: #ffd23f; color: #1d2433; cursor: pointer; }
+  button.ghost { background: rgba(22,30,58,.86); color: #fff; }
+  button.go { background: #2ee6a0; font-size: 19px; padding: 13px 24px; box-shadow: 0 6px 24px #2ee6a088; }
+  .side { position: fixed; left: 14px; top: 80px; width: 320px; border-radius: 22px; padding: 18px; z-index: 2; max-height: calc(100vh - 96px); overflow: auto; }
+  .side h3 { margin: 0 0 10px; font-size: 17px; }
+  #qr { background: #fff; border-radius: 14px; padding: 8px; }
+  #qr svg { width: 100%; height: auto; display: block; }
+  .bigcode { text-align: center; font-size: 46px; font-weight: 900; letter-spacing: 8px; color: #ffd23f; line-height: 1.1; }
+  .share { margin-top: 12px; background: #0f1630; border-radius: 12px; padding: 10px 12px; }
+  .share summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+  .url { font-size: 17px; font-weight: 800; text-align: center; margin: 10px 0 2px; word-break: break-all; color: #5cf2ff; }
+  select, textarea, input { width: 100%; font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 12px; border: 2px solid #33407a; background: #0f1630; color: #fff; }
+  textarea { height: 120px; resize: vertical; font-size: 13px; }
+  .small { font-size: 12px; opacity: .75; line-height: 1.4; }
+  .qbar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: 86%; background: #ffd23f; color: #1d2433; border-radius: 20px; padding: 12px 26px; z-index: 2; text-align: center; box-shadow: 0 10px 40px rgba(20,30,60,.3); }
+  .qbar .n { font-size: 13px; font-weight: 800; opacity: .7; letter-spacing: .5px; }
+  .qbar .t { font-size: 28px; font-weight: 900; line-height: 1.15; }
+  .qbar .a { font-size: 15px; margin-top: 6px; font-weight: 600; }
+  .modal { position: fixed; inset: 0; background: rgba(10,15,35,.55); display: none; align-items: center; justify-content: center; z-index: 5; }
+  .modal.on { display: flex; }
+  .box { background: #141d40; border-radius: 22px; padding: 24px; width: min(560px, 92vw); max-height: 80vh; overflow: auto; }
+  .box h2 { margin-top: 0; }
+  .note { background: #23305f; border-radius: 12px; padding: 10px 12px; margin: 6px 0; white-space: pre-wrap; }
+  .hint { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); border-radius: 999px; padding: 9px 18px; font-size: 14px; z-index: 2; }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<div id="view"></div>
+
+<div class="top">
+  <a class="logo glass" href="/" style="color:#fff;text-decoration:none" title="Басты бет">🤖 РОБОТ <span>АРЕНА</span></a>
+  <div class="pill glass" style="font-size:18px">🎮 Код: <b id="roomCode" style="color:#ffd23f;letter-spacing:2px"></b></div>
+  <div class="pill glass" id="topicPill">Тақырып таңдалмаған</div>
+  <div class="pill glass" id="countPill">👥 0</div>
+  <div class="sp"></div>
+  <div id="controls"></div>
+</div>
+
+<div class="side glass" id="side">
+  <h3>📱 Телефонмен кіріңдер</h3>
+  <div id="qr"></div>
+  <div class="small" style="text-align:center;margin-top:10px">немесе сайтқа кіріп, кодты жазыңдар:</div>
+  <div class="url" id="siteUrl"></div>
+  <div class="bigcode" id="bigCode"></div>
+  <div class="small" id="wifiNote" style="text-align:center;display:none">Телефон мен компьютер бір Wi-Fi-да болсын</div>
+  <details class="share"><summary>🔑 PIN және әріптеске беру</summary>
+    <div class="small" style="margin-top:8px">Осы ойынның PIN-і: <b id="pinShow" style="font-size:18px;color:#ffd23f;letter-spacing:2px"></b><br>
+    Басқа мұғалім осы ойынды басқаруы үшін: сайттағы «Бар ойынға мұғалім ретінде кіру» → код + PIN. PIN-ді оқушыларға көрсетпеңіз.</div>
+  </details>
+  <div id="setup" style="margin-top:16px">
+    <h3>📚 Тақырып</h3>
+    <select id="topicSel"></select>
+    <div id="customBox" style="display:none;margin-top:8px">
+      <input id="cTitle" placeholder="Тақырып атауы">
+      <textarea id="cText" style="margin-top:6px" placeholder="Әр жолға бір сұрақ:
+Сұрақ | кілт, кілт ; кілт, кілт | үлгі жауап
+
+Мысал:
+Алгоритм деген не? | қадам, нұсқау ; рет, тізбек | Белгілі ретпен орындалатын қадамдар"></textarea>
+      <div class="small">«;» — кілт сөз топтарын бөледі. Робот әр топтан кемінде бір сөзді білсе — дұрыс жауап береді. «,» — синонимдер.</div>
+    </div>
+    <button style="width:100%;margin-top:12px" id="startTeach">✍️ Үйретуді бастау</button>
+  </div>
+</div>
+
+<div class="qbar" id="qbar" style="display:none"><div class="n" id="qn"></div><div class="t" id="qt"></div><div class="a" id="qa"></div></div>
+<div class="hint glass" id="hint" style="display:none"></div>
+
+<div class="modal" id="pinModal">
+  <div class="box" style="width:min(380px,92vw);text-align:center">
+    <h2>👩‍🏫 Мұғалім кіруі</h2>
+    <p class="small">Ойын коды: <b id="pinRoom"></b>. Осы ойынның 4 таңбалы PIN-ін енгізіңіз.</p>
+    <input id="pin" inputmode="numeric" placeholder="PIN" style="font-size:26px;text-align:center;letter-spacing:6px">
+    <button style="width:100%;margin-top:12px" id="pinBtn">Кіру</button>
+    <div id="pinErr" style="color:#ff8a8a;margin-top:8px"></div>
+  </div>
+</div>
+<div class="modal" id="notesModal">
+  <div class="box"><h2 id="nTitle"></h2><div id="nList"></div>
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="ghost" id="kickBtn">Шығару</button><div style="flex:1"></div><button id="closeNotes">Жабу</button></div>
+  </div>
+</div>
+
+<script src="qrcode.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from './vendor/OrbitControls.js';
+import { makeRobot, animateRobot, textSprite, disposeSprite } from './robot3d.js';
+import { makeRoom, makeLights, makeTrack, makePodium, makeConfetti, makeArena } from './world3d.js';
+
+const $ = id => document.getElementById(id);
+const ROOM = (new URLSearchParams(location.search).get('room') || '').trim();
+if (!ROOM) location.replace('/');
+let PIN = localStorage.getItem('ra_pin_' + ROOM) || '';
+let S = null;
+
+async function admin(action, extra = {}) {
+  const r = await fetch('/api/admin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ room: ROOM, pin: PIN, action, ...extra }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Қате');
+  return j;
+}
+async function login() {
+  try {
+    const j = await admin('check');
+    localStorage.setItem('ra_pin_' + ROOM, PIN); $('pinModal').classList.remove('on'); showPin();
+    $('topicSel').innerHTML = '';
+    for (const t of j.topics) $('topicSel').add(new Option(`${t.title} (${t.questions.length} сұрақ)`, t.key));
+    $('topicSel').add(new Option('✏️ Өз тақырыбым…', '__custom'));
+  } catch (e) { $('pinModal').classList.add('on'); if (PIN) $('pinErr').textContent = e.message; }
+}
+$('roomCode').textContent = ROOM; $('bigCode').textContent = ROOM; $('pinRoom').textContent = ROOM;
+const showPin = () => { $('pinShow').textContent = PIN; };
+$('pinBtn').onclick = () => { PIN = $('pin').value.trim(); login(); };
+$('pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('pinBtn').click(); });
+$('topicSel').onchange = () => $('customBox').style.display = $('topicSel').value === '__custom' ? 'block' : 'none';
+$('startTeach').onclick = async () => {
+  try {
+    const v = $('topicSel').value;
+    await admin('setup', v === '__custom' ? { custom: { title: $('cTitle').value, text: $('cText').value } } : { topicKey: v });
+  } catch (e) { alert(e.message); }
+};
+$('closeNotes').onclick = () => $('notesModal').classList.remove('on');
+$('notesModal').onclick = e => { if (e.target === $('notesModal')) $('notesModal').classList.remove('on'); };
+
+// ---------- 3D сахна ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+$('view').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdfe8f6);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+camera.position.set(0, 17, 25);
+const BS = 1.7; // роботтың негізгі өлшемі
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0.5, 1, -1); controls.enableDamping = true;
+controls.maxPolarAngle = 1.38; controls.minDistance = 5; controls.maxDistance = 45;
+makeLights(scene);
+const room = makeRoom(scene);
+const arena = makeArena(scene, { boardTex: room.boardTex }); arena.visible = false;
+const SKY_ROOM = new THREE.Color(0xdfe8f6), SKY_ARENA = new THREE.Color(0x9fd4ff);
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+// Камераны фазаға қарай жайлап жылжыту
+const VIEWS = {
+  teach: { pos: [0.5, 17, 25], tgt: [0.5, 1, -1] },
+  race: { pos: [0, 21, 23], tgt: [0, 0, -0.5] },
+  done: { pos: [0, 7.5, 17.5], tgt: [0, 4.2, -3] }
+};
+let camAnim = null;
+function flyTo(name) {
+  const v = VIEWS[name];
+  camAnim = { t: 0, p0: camera.position.clone(), t0: controls.target.clone(), p1: new THREE.Vector3(...v.pos), t1: new THREE.Vector3(...v.tgt) };
+}
+
+// ---------- Тақта ----------
+function drawBoard() {
+  const c = room.boardCanvas, k = c.getContext('2d'), W = c.width, H = c.height;
+  k.fillStyle = '#ffffff'; k.fillRect(0, 0, W, H);
+  k.fillStyle = '#eef3ff'; k.fillRect(0, 0, W, 90);
+  k.fillStyle = '#3d5bd9'; k.font = '800 46px system-ui'; k.textBaseline = 'middle'; k.textAlign = 'left';
+  k.fillText('🤖 Робот Арена', 40, 46);
+  k.textAlign = 'right'; k.fillStyle = '#1d2433'; k.font = '700 40px system-ui';
+  k.fillText(S && S.topic ? S.topic.title : 'Тақырып күтілуде', W - 40, 46);
+  k.textAlign = 'left';
+  const ph = S ? S.phase : 'lobby';
+  const sorted = S ? [...S.players].sort((a, b) => ph === 'teach' || ph === 'lobby' ? b.brain - a.brain : b.score - a.score) : [];
+  if (ph === 'lobby') {
+    k.fillStyle = '#1d2433'; k.font = '900 70px system-ui'; k.fillText('QR-ды сканерлеп, кіріңдер! 📱', 40, 200);
+    k.font = '900 90px system-ui'; k.fillStyle = '#3d5bd9'; k.fillText('Код: ' + ROOM, 40, 320);
+    k.font = '600 40px system-ui'; k.fillStyle = '#5b6478'; k.fillText(`Сыныпта ${S ? S.players.length : 0} робот бар`, 40, 440);
+  } else if (ph === 'teach' && S.round > 0 && S.topic.questions) {
+    k.fillStyle = '#1d2433'; k.font = '900 44px system-ui'; k.fillText(`${S.round}-раунд: роботтар қай сұрақтан сүрінді? Қатені түзетіңдер! ✍️`, 40, 135);
+    const N = S.players.length || 1;
+    S.topic.questions.forEach((q, i) => {
+      const ok = S.players.filter(p => p.res && p.res[i] === true).length, y = 195 + i * 45;
+      k.font = '600 28px system-ui'; k.fillStyle = '#1d2433';
+      let t = `${i + 1}. ${q}`; while (k.measureText(t).width > 800) t = t.slice(0, -2); if (t !== `${i + 1}. ${q}`) t += '…';
+      k.fillText(t, 40, y);
+      k.fillStyle = '#ffe1e1'; k.fillRect(880, y - 14, 520, 28);
+      k.fillStyle = ok / N >= 0.5 ? '#5cd65c' : '#ff8a5c'; k.fillRect(880, y - 14, 520 * ok / N, 28);
+      k.fillStyle = '#1d2433'; k.font = '700 28px system-ui'; k.fillText(`✅ ${ok}/${N}`, 1420, y);
+    });
+  } else if (ph === 'teach') {
+    k.fillStyle = '#1d2433'; k.font = '900 60px system-ui'; k.fillText('Роботтарыңды үйретіңдер! 🌱', 40, 170);
+    k.font = '700 34px system-ui'; k.fillStyle = '#5b6478'; k.fillText('Ең көп білетін роботтар:', 40, 250);
+    sorted.slice(0, 5).forEach((p, i) => {
+      const y = 300 + i * 50;
+      k.fillStyle = p.color; k.beginPath(); k.arc(60, y + 4, 14, 0, 7); k.fill();
+      k.fillStyle = '#1d2433'; k.font = '700 34px system-ui'; k.fillText(p.name, 90, y + 4);
+      k.fillStyle = '#e8edf7'; k.fillRect(560, y - 10, 600, 28); k.fillStyle = '#5cd65c'; k.fillRect(560, y - 10, 6 * p.brain, 28);
+      k.fillStyle = '#1d2433'; k.fillText(p.brain + '%', 1180, y + 4);
+    });
+  } else if (ph === 'race' && S.race) {
+    k.fillStyle = '#3d5bd9'; k.font = '800 36px system-ui'; k.fillText(`${S.round}-РАУНД  ·  ${S.race.i + 1}-ҚАҚПА  ·  ${S.race.i + 1} / ${S.topic.count}`, 40, 150);
+    k.fillStyle = '#1d2433'; k.font = '900 62px system-ui'; wrapText(k, S.race.q, 40, 230, W - 80, 72);
+    const ok = S.players.filter(p => p.last && p.last.i === S.race.i && p.last.correct).length;
+    k.font = '700 40px system-ui'; k.fillStyle = S.race.stage === 'ask' ? '#b27b00' : '#1f9d55';
+    k.fillText(S.race.stage === 'ask' ? '🤔 Роботтар ойланып жатыр…' : `✅ ${ok} / ${S.players.length} робот дұрыс жауап берді`, 40, 470);
+  } else if (ph === 'done') {
+    k.fillStyle = '#1d2433'; k.font = '900 80px system-ui'; k.fillText('🏆 Жеңімпаздар!', 40, 200);
+    sorted.slice(0, 3).forEach((p, i) => { k.font = '700 44px system-ui'; k.fillText(`${['🥇', '🥈', '🥉'][i]} ${p.name} — ${p.score}/${S.topic.count}`, 40, 290 + i * 66); });
+    const grow = S.players.filter(p => p.prev != null).map(p => ({ p, d: p.score - p.prev })).sort((a, b) => b.d - a.d)[0];
+    if (grow && grow.d > 0) { k.fillStyle = '#1f9d55'; k.font = '800 40px system-ui'; k.fillText(`📈 Ең көп өскен робот: ${grow.p.name} (${grow.p.prev} → ${grow.p.score})`, 40, 500); }
+  }
+  room.boardTex.needsUpdate = true;
+}
+function wrapText(k, text, x, y, maxW, lh) {
+  let line = '', yy = y;
+  for (const w of text.split(' ')) { const t = line ? line + ' ' + w : w; if (k.measureText(t).width > maxW && line) { k.fillText(line, x, yy); line = w; yy += lh; } else line = t; }
+  k.fillText(line, x, yy);
+}
+
+// ---------- Роботтар ----------
+const bots = {};
+const AREA = { x0: -9, x1: 10.5, z0: -6.5, z1: 8.5 };
+function makeBot(p) {
+  const R = makeRobot(p.color);
+  R.position.set(AREA.x0 + Math.random() * (AREA.x1 - AREA.x0), 0, AREA.z0 + Math.random() * (AREA.z1 - AREA.z0));
+  R.rotation.y = Math.random() * 6;
+  R.userData.id = p.id;
+  const name = textSprite(p.name, { font: '700 40px system-ui', bg: 'rgba(27,34,51,.78)', scale: 0.0055 });
+  name.position.y = 1.95; R.add(name);
+  scene.add(R);
+  return { R, name, tx: null, tz: null, pause: 0, msgs: p.msgs, bubble: null, bubbleKey: '', scale: BS, happyT: 0 };
+}
+function setBubble(b, key, text, bg) {
+  if (b.bubbleKey === key) return;
+  disposeSprite(b.bubble); b.bubble = null; b.bubbleKey = key;
+  if (!text) return;
+  const short = text.length <= 3;
+  b.bubble = textSprite(text, { font: short ? '700 56px system-ui' : '700 34px system-ui', bg, color: '#1d2433', maxW: 520, maxLines: 2, tail: true, scale: short ? 0.006 : 0.0052 });
+  b.bubble.position.y = 2.42; b.R.add(b.bubble);
+}
+function syncBots() {
+  for (const p of S.players) {
+    const b = bots[p.id] || (bots[p.id] = makeBot(p));
+    if (p.msgs > b.msgs) { b.R.userData.glowV = 1; b.R.userData.mood = 'happy'; b.happyT = 2.2; }
+    const L = p.last;
+    const k = L ? L.i + ':' + !!L.thinking : '';
+    if (k !== b.lastK && L && !L.thinking && !L.correct) b.R.userData.shake = 1;
+    b.lastK = k; b.msgs = p.msgs; b.p = p;
+    b.R.userData.brain = p.brain;
+  }
+  for (const id in bots) if (!S.players.find(p => p.id === id)) {
+    disposeSprite(bots[id].bubble); disposeSprite(bots[id].name); scene.remove(bots[id].R); delete bots[id];
+  }
+}
+
+// ---------- Жарыс, подиум ----------
+let track = null, trackKey = '', podium = null, confetti = null, placeAtStart = false;
+function raceLayout() {
+  const list = Object.values(bots).filter(b => b.p).sort((a, b) => a.p.name.localeCompare(b.p.name));
+  const N = list.length, n = S.topic.count;
+  const spacing = Math.min(2.4, 15 / Math.max(1, N - 1));
+  const z0 = 1 - spacing * (N - 1) / 2, z1 = 1 + spacing * (N - 1) / 2;
+  const L = { x0: -10, x1: 10, z0: z0 - spacing / 2, z1: z1 + spacing / 2, spacing, lanes: list.map((_, k) => z0 + k * spacing) };
+  const key = N + ':' + n + ':' + list.map(b => b.p.id).join(',');
+  if (key !== trackKey) {
+    if (track) scene.remove(track.group);
+    track = makeTrack(scene, n, { ...L, theme: 'arena' }); trackKey = key;
+  }
+  return { list, spacing, z0, n };
+}
+function clearTrack() { if (track) { scene.remove(track.group); track = null; trackKey = ''; } }
+
+let lastPhase = null;
+function render() {
+  $('topicPill').textContent = S.topic ? '📚 ' + S.topic.title : 'Тақырып таңдалмаған';
+  $('countPill').textContent = '👥 ' + S.players.length + (S.ai ? '  ·  ЖИ ✓' : '');
+  const isLocal = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+  const base = S.base || (isLocal ? S.lan : location.origin);
+  S.joinUrl = base + '/play?room=' + ROOM;
+  $('siteUrl').textContent = base.replace(/^https?:\/\//, '');
+  $('wifiNote').style.display = base === S.lan ? 'block' : 'none';
+  if ($('qr').dataset.url !== S.joinUrl) {
+    const q = qrcode(0, 'M'); q.addData(S.joinUrl); q.make();
+    $('qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    $('qr').dataset.url = S.joinUrl;
+  }
+  const ph = S.phase;
+  $('side').style.display = (ph === 'lobby' || ph === 'teach') ? 'block' : 'none';
+  $('setup').style.display = ph === 'lobby' ? 'block' : 'none';
+  const c = $('controls'); c.innerHTML = '';
+  const btn = (t, cls, fn) => { const b = document.createElement('button'); b.textContent = t; if (cls) b.className = cls; b.onclick = fn; b.style.marginLeft = '8px'; c.appendChild(b); };
+  if (ph === 'teach') { btn(S.round > 0 ? `🏁 ${S.round + 1}-раундты бастау` : '🏁 Жарысты бастау', 'go', () => admin('race').catch(e => alert(e.message))); btn('↺ Басынан бастау', 'ghost', () => confirm('Барлық оқушы мен жазбалар өшеді. Жалғастырамыз ба?') && admin('reset')); }
+  if (ph === 'race') btn('⏹ Тоқтату', 'ghost', () => admin('backToTeach'));
+  if (ph === 'done') { btn('✍️ Қателерді түзету', 'go', () => admin('backToTeach')); btn(`🔁 ${S.round + 1}-раунд`, 'ghost', () => admin('race')); btn('↺ Басынан бастау', 'ghost', () => confirm('Барлығы өшеді. Сенімдісіз бе?') && admin('reset')); }
+
+  const r = S.race;
+  $('qbar').style.display = ph === 'race' && r ? 'block' : 'none';
+  if (r) {
+    $('qn').textContent = `${S.round}-РАУНД  ·  ${r.i + 1}-ҚАҚПА  ·  ${r.i + 1} / ${S.topic.count}`;
+    $('qt').textContent = r.q;
+    const ok = S.players.filter(p => p.last && p.last.i === r.i && p.last.correct).length;
+    $('qa').textContent = r.stage === 'ask' ? '🤔 Роботтар ойланып жатыр…' : `✅ ${ok} / ${S.players.length} робот дұрыс жауап берді` + (r.answer ? '  ·  Дұрыс жауап: ' + r.answer : '');
+  }
+  const hint = $('hint');
+  hint.style.display = ph === 'teach' || (ph === 'lobby' && S.players.length) ? 'block' : 'none';
+  hint.textContent = ph === 'teach' ? (S.round > 0 ? '🔍 Оқушылар телефонда роботы сүрінген сұрақтарды көріп тұр. Қателерін түзетіп болған соң — келесі раунд!' : '🌱 Оқушы роботқа жаңа нәрсе үйреткенде — басындағы өсімдік өседі. Роботты бассаңыз — жазбаларын көресіз.') : 'Тақырыпты таңдап, «Үйретуді бастау» батырмасын басыңыз';
+
+  syncBots(); drawBoard();
+  if (ph !== lastPhase) {
+    const inArena = ph === 'race' || ph === 'done';
+    room.group.visible = !inArena; arena.visible = inArena; scene.background = inArena ? SKY_ARENA : SKY_ROOM;
+    if (ph === 'race') placeAtStart = true;
+    if (!inArena && (lastPhase === 'race' || lastPhase === 'done')) Object.values(bots).forEach(b => { b.R.position.set(AREA.x0 + Math.random() * (AREA.x1 - AREA.x0), 0, AREA.z0 + Math.random() * (AREA.z1 - AREA.z0)); b.tx = null; });
+    if (ph === 'race') flyTo('race');
+    else if (ph === 'done') flyTo('done');
+    else if (lastPhase === 'race' || lastPhase === 'done' || lastPhase === null) flyTo('teach');
+    if (ph !== 'race') clearTrack();
+    if (ph === 'done') { podium = makePodium(scene); confetti = makeConfetti(scene); }
+    else { if (podium) scene.remove(podium.group); if (confetti) scene.remove(confetti); podium = confetti = null; }
+    if (ph !== 'race') Object.values(bots).forEach(b => setBubble(b, '', null));
+    lastPhase = ph;
+  }
+}
+
+// ---------- Анимация циклі ----------
+const clock = new THREE.Clock();
+function turnTo(b, ang, dt) {
+  let a = ang - b.R.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a));
+  b.R.rotation.y += a * Math.min(1, dt * 8);
+}
+function moveTo(b, x, z, speed, dt) {
+  const dx = x - b.R.position.x, dz = z - b.R.position.z, d = Math.hypot(dx, dz);
+  if (d < 0.05) return false;
+  const st = Math.min(d, speed * dt);
+  b.R.position.x += dx / d * st; b.R.position.z += dz / d * st;
+  turnTo(b, Math.atan2(dx, dz), dt);
+  return true;
+}
+function loop() {
+  const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
+  if (camAnim) {
+    camAnim.t = Math.min(1, camAnim.t + dt / 1.6); const e = 1 - Math.pow(1 - camAnim.t, 3);
+    camera.position.lerpVectors(camAnim.p0, camAnim.p1, e); controls.target.lerpVectors(camAnim.t0, camAnim.t1, e);
+    if (camAnim.t >= 1) camAnim = null;
+  }
+  controls.update();
+  if (S) {
+    const ph = S.phase, list = Object.values(bots).filter(b => b.p);
+    if (ph === 'race' && S.topic) {
+      const { list: L, spacing, z0, n } = raceLayout();
+      const sc = BS * Math.min(1, spacing / (0.95 * BS));
+      const many = L.length > 6, curI = S.race ? S.race.i : -1;
+      if (placeAtStart) { L.forEach((b, k) => { b.R.position.set(-10.9, 0, z0 + k * spacing); b.R.rotation.y = Math.PI / 2; }); placeAtStart = false; }
+      L.forEach((b, k) => {
+        const p = b.p, z = z0 + k * spacing;
+        const tx = p.score === 0 ? -10.9 : p.score >= n ? 11.4 : track.gates[p.score - 1].x + 0.9;
+        b.scale += (sc - b.scale) * Math.min(1, dt * 4); b.R.scale.setScalar(b.scale);
+        const moving = moveTo(b, tx, z, 3.2, dt);
+        if (!moving) turnTo(b, 0.9, dt);
+        b.R.userData.walk += ((moving ? 1 : 0) - b.R.userData.walk) * Math.min(1, dt * 8);
+        const Lx = p.last && p.last.i === curI ? p.last : null;
+        b.R.userData.mood = !Lx ? 'ok' : Lx.thinking ? 'think' : Lx.correct ? 'happy' : 'sad';
+        b.name.visible = L.length <= 18;
+        if (!Lx) setBubble(b, '', null);
+        else if (Lx.thinking) setBubble(b, 'think' + curI, '🤔', '#ffffff');
+        else if (many) setBubble(b, 'r' + curI + Lx.correct, Lx.correct ? '✅' : '❌', Lx.correct ? '#c9ffd8' : '#ffd0d0');
+        else setBubble(b, 'r' + curI + Lx.answer, (Lx.correct ? '✅ ' : '❌ ') + Lx.answer, Lx.correct ? '#c9ffd8' : '#ffd0d0');
+      });
+      if (track) track.gates.forEach((g, i) => { g.mat.color.setHex(i === curI ? 0xffd23f : g.base); g.sign.scale.setScalar(i === curI ? 1.8 + Math.sin(t * 5) * 0.1 : 1.3); });
+    } else if (ph === 'done' && podium) {
+      const sorted = [...list].sort((a, b) => b.p.score - a.p.score);
+      sorted.forEach((b, k) => {
+        let x, y = 0, z, s = 1;
+        if (k < 3) { x = podium.tops[k].x; y = podium.tops[k].y; z = 0; s = BS * 1.3; }
+        else { s = BS * 0.9; const m = sorted.length - 3, a = Math.PI * (0.12 + 0.76 * (k - 3) / Math.max(1, m - 1)); x = Math.cos(a) * 9; z = -Math.sin(a) * 4 - 2.2; }
+        b.R.position.set(x, y, z); b.scale += (s - b.scale) * Math.min(1, dt * 3); b.R.scale.setScalar(b.scale);
+        turnTo(b, Math.atan2(camera.position.x - x, camera.position.z - z), dt);
+        b.R.userData.walk = 0; b.R.userData.mood = k < 3 ? 'happy' : 'ok'; b.name.visible = k < 3 || sorted.length <= 10;
+      });
+      if (confetti) confetti.tick(dt, t);
+    } else {
+      for (const b of list) {
+        b.scale += (BS - b.scale) * Math.min(1, dt * 4); b.R.scale.setScalar(b.scale); b.R.position.y = 0; b.name.visible = true;
+        if (b.happyT > 0) { b.happyT -= dt; if (b.happyT <= 0) b.R.userData.mood = 'ok'; }
+        else b.R.userData.mood = 'ok';
+        let moving = false;
+        if (b.pause > 0) { b.pause -= dt; turnTo(b, Math.atan2(camera.position.x - b.R.position.x, camera.position.z - b.R.position.z), dt); }
+        else {
+          if (b.tx == null || Math.hypot(b.tx - b.R.position.x, b.tz - b.R.position.z) < 0.1) {
+            b.tx = AREA.x0 + Math.random() * (AREA.x1 - AREA.x0); b.tz = AREA.z0 + Math.random() * (AREA.z1 - AREA.z0);
+            if (Math.random() < 0.45) b.pause = 1 + Math.random() * 2.5;
+          }
+          moving = moveTo(b, b.tx, b.tz, 1.9 + b.R.userData.glowV * 2, dt);
+        }
+        b.R.userData.walk += ((moving ? 1 : 0) - b.R.userData.walk) * Math.min(1, dt * 8);
+      }
+    }
+    for (const b of list) animateRobot(b.R, dt, t);
+    if (arena.visible) arena.tick(t, ph === 'done' ? 1 : S.race && S.race.stage === 'reveal' ? 0.8 : 0.25);
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// Роботты басқанда — оқушы жазбалары
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let down = null, openId = null;
+renderer.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener('pointerup', async e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  mouse.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(Object.values(bots).map(b => b.R), true)[0];
+  if (!hit) return;
+  let o = hit.object; while (o && !o.userData.id) o = o.parent;
+  if (!o) return;
+  try {
+    const j = await admin('notes', { id: o.userData.id }); openId = o.userData.id;
+    $('nTitle').textContent = '🤖 ' + j.name + ' үйреткені';
+    const L = $('nList'); L.innerHTML = '';
+    if (!j.notes.length) L.textContent = 'Әлі ештеңе үйретпеді';
+    j.notes.forEach(n => { const d = document.createElement('div'); d.className = 'note'; d.textContent = n; L.appendChild(d); });
+    $('notesModal').classList.add('on');
+  } catch (er) { alert(er.message); }
+});
+$('kickBtn').onclick = async () => { if (openId && confirm('Бұл оқушыны ойыннан шығарамыз ба?')) { await admin('kick', { id: openId }); $('notesModal').classList.remove('on'); } };
+
+// ---------- Сервермен байланыс ----------
+function connect() {
+  const es = new EventSource('/api/events?room=' + encodeURIComponent(ROOM));
+  es.onmessage = ev => { S = JSON.parse(ev.data); render(); };
+  es.onerror = async () => {
+    es.close();
+    const r = await fetch('/api/room?code=' + ROOM).catch(() => null);
+    if (r && r.status === 404) { alert('Бұл ойын табылмады (ұзақ уақыт қолданылмаған соң өшірілген болуы мүмкін). Жаңа ойын ашыңыз.'); location.replace('/'); return; }
+    setTimeout(connect, 2000);
+  };
+}
+login(); connect();
+// Сайт тегін хостингте «ұйықтап» қалмауы үшін әр 4 минут сайын белгі береміз (сабақ кезінде ойын өшпейді)
+setInterval(() => fetch('/api/room?code=' + encodeURIComponent(ROOM)).catch(() => {}), 4 * 60 * 1000);
+</script>
+</body>
+</html>

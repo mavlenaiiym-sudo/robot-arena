@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Робот Арена 🤖</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤖</text></svg>">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #fff;
+    background: radial-gradient(circle at 50% 0%, #2b3a7a, #0f1630 70%) fixed; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 18px 40px; }
+  .hero { text-align: center; }
+  #bot { width: 190px; height: 190px; margin: 0 auto; }
+  h1 { font-size: 40px; margin: 4px 0 6px; letter-spacing: .5px; }
+  h1 span { color: #ffd23f; }
+  .sub { opacity: .8; margin: 0 0 26px; font-size: 17px; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 700px) { .cards { grid-template-columns: 1fr; } }
+  .card { background: #141d40; border-radius: 22px; padding: 22px; box-shadow: 0 10px 40px #0006; }
+  .card h2 { margin: 0 0 6px; font-size: 22px; }
+  .card p { margin: 0 0 14px; opacity: .75; font-size: 15px; line-height: 1.4; }
+  input { width: 100%; font: inherit; font-size: 22px; padding: 14px 16px; border-radius: 14px; border: 2px solid #33407a; background: #0f1630; color: #fff; outline: none; }
+  input:focus { border-color: #5cf2ff; }
+  #code { text-align: center; letter-spacing: 10px; font-size: 30px; font-weight: 800; }
+  button { width: 100%; font: inherit; font-weight: 800; font-size: 19px; border: 0; border-radius: 14px; padding: 15px; margin-top: 12px; background: #ffd23f; color: #1d2433; cursor: pointer; }
+  button.go { background: #2ee6a0; }
+  button.link { background: none; color: #9fb0ff; font-size: 14px; font-weight: 600; padding: 6px; text-decoration: underline; }
+  .err { color: #ff8a8a; min-height: 20px; margin-top: 8px; font-size: 14px; }
+  .row { display: flex; gap: 8px; } .row input { font-size: 18px; text-align: center; }
+  .mine { margin-top: 12px; font-size: 14px; opacity: .85; }
+  .mine a { display: inline-block; margin: 4px 6px 0 0; padding: 6px 12px; border-radius: 999px; background: #23305f; color: #fff; text-decoration: none; font-weight: 700; }
+  .steps { margin-top: 26px; background: #ffffff0d; border-radius: 18px; padding: 16px 20px; font-size: 15px; line-height: 1.6; opacity: .9; }
+</style>
+</head>
+<body>
+<main>
+  <div class="hero">
+    <div id="bot"></div>
+    <h1>🤖 Робот <span>Арена</span></h1>
+    <p class="sub">Роботыңды өз сөзіңмен үйрет — жарыста жеңсін!</p>
+  </div>
+  <div class="cards">
+    <section class="card">
+      <h2>🎒 Оқушымын</h2>
+      <p>Мұғалім айтқан 4 таңбалы ойын кодын жаз (немесе экрандағы QR-ды сканерле).</p>
+      <input id="code" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off">
+      <button id="joinBtn">Ойынға кіру ➜</button>
+      <div class="err" id="joinErr"></div>
+    </section>
+    <section class="card">
+      <h2>👩‍🏫 Мұғаліммін</h2>
+      <p>Өз сыныбыңызға жеке ойын ашыңыз. Оқушылар QR арқылы тек сіздің ойыныңызға кіреді.</p>
+      <button class="go" id="newBtn">➕ Жаңа ойын ашу</button>
+      <div class="err" id="newErr"></div>
+      <div class="mine" id="mine"></div>
+      <button class="link" id="showOld">Бар ойынға мұғалім ретінде кіру</button>
+      <div id="oldBox" style="display:none">
+        <div class="row"><input id="oCode" inputmode="numeric" maxlength="4" placeholder="Код"><input id="oPin" inputmode="numeric" maxlength="4" placeholder="PIN"></div>
+        <button id="oldBtn">Кіру</button>
+        <div class="err" id="oldErr"></div>
+      </div>
+    </section>
+  </div>
+  <div class="steps">
+    <b>Қалай ойнаймыз?</b><br>
+    1. Мұғалім «Жаңа ойын ашу» басып, экранды проекторға шығарады.<br>
+    2. Оқушылар QR-ды сканерлеп, атын жазып кіреді.<br>
+    3. Әр оқушы роботына тақырыпты өз сөзімен үйретеді — роботтың басындағы өсімдік өседі 🌱<br>
+    4. Роботтар аренада жарысады. Қай сұрақтан сүрінді — соны түзетіп, қайта жарысамыз!
+  </div>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+if (qs.get('room')) location.replace('/play?room=' + encodeURIComponent(qs.get('room')));
+
+// Оқушы
+$('code').addEventListener('input', () => { $('code').value = $('code').value.replace(/\D/g, '').slice(0, 4); });
+$('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
+$('joinBtn').onclick = async () => {
+  const code = $('code').value.trim(); $('joinErr').textContent = '';
+  if (code.length !== 4) { $('joinErr').textContent = 'Код 4 саннан тұрады'; return; }
+  const r = await fetch('/api/room?code=' + code); const j = await r.json().catch(() => ({}));
+  if (!r.ok) { $('joinErr').textContent = j.error || 'Қате'; return; }
+  location.href = '/play?room=' + code;
+};
+
+// Мұғалім
+const mine = JSON.parse(localStorage.getItem('ra_my_rooms') || '[]');
+function remember(code, pin) {
+  localStorage.setItem('ra_pin_' + code, pin);
+  const list = [code, ...mine.filter(c => c !== code)].slice(0, 5);
+  localStorage.setItem('ra_my_rooms', JSON.stringify(list));
+}
+$('newBtn').onclick = async () => {
+  $('newBtn').disabled = true; $('newErr').textContent = '';
+  try {
+    const r = await fetch('/api/room', { method: 'POST' }); const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'Қате');
+    remember(j.code, j.pin);
+    location.href = '/teacher?room=' + j.code;
+  } catch (e) { $('newErr').textContent = e.message; $('newBtn').disabled = false; }
+};
+(async () => {
+  const alive = [];
+  for (const c of mine) { const r = await fetch('/api/room?code=' + c).catch(() => null); if (r && r.ok) alive.push(c); }
+  if (alive.length) {
+    $('mine').textContent = 'Менің ойындарым: ';
+    for (const c of alive) { const a = document.createElement('a'); a.href = '/teacher?room=' + c; a.textContent = '🎮 ' + c; $('mine').appendChild(a); }
+  }
+})();
+$('showOld').onclick = () => { $('oldBox').style.display = 'block'; $('showOld').style.display = 'none'; };
+$('oldBtn').onclick = async () => {
+  const code = $('oCode').value.trim(), pin = $('oPin').value.trim(); $('oldErr').textContent = '';
+  const r = await fetch('/api/admin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ room: code, pin, action: 'check' }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { $('oldErr').textContent = j.error || 'Қате'; return; }
+  remember(code, pin); location.href = '/teacher?room=' + code;
+};
+
+// Сәлемдесіп тұрған 3D робот
+import * as THREE from 'three';
+import { makeRobot, animateRobot } from './robot3d.js';
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(190, 190); renderer.outputColorSpace = THREE.SRGBColorSpace;
+$('bot').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8899cc, 2.2));
+const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(2, 4, 5); scene.add(dl);
+const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 20); cam.position.set(0, 1.1, 3.6); cam.lookAt(0, 0.85, 0);
+const R = makeRobot('#2ec4b6'); R.userData.mood = 'happy'; R.userData.brain = 90; scene.add(R);
+const clock = new THREE.Clock();
+(function f() { requestAnimationFrame(f); const t = clock.getElapsedTime(); R.rotation.y = Math.sin(t * 0.8) * 0.5; animateRobot(R, 1 / 60, t); renderer.render(scene, cam); })();
+</script>
+</body>
+</html>

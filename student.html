@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Робот Арена 🤖</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤖</text></svg>">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #0f1630; color: #fff; }
+  .screen { display: none; height: 100%; flex-direction: column; }
+  .screen.on { display: flex; }
+  #join { justify-content: center; align-items: center; padding: 24px; text-align: center;
+          background: radial-gradient(circle at 50% 30%, #2b3a7a, #0f1630 70%); }
+  #join h1 { font-size: 34px; margin: 6px 0 4px; letter-spacing: .5px; }
+  #join p { opacity: .75; margin: 0 0 22px; }
+  #joinBot { width: 220px; height: 220px; }
+  #joinBot canvas, #world canvas { display: block; }
+  input, textarea { width: 100%; font: inherit; font-size: 18px; padding: 14px 16px; border-radius: 14px; border: 2px solid #33407a; background: #18224a; color: #fff; outline: none; }
+  input:focus, textarea:focus { border-color: #5cf2ff; }
+  button { font: inherit; font-weight: 700; font-size: 18px; border: 0; border-radius: 14px; padding: 14px 18px; background: #ffd23f; color: #1d2433; cursor: pointer; }
+  button:active { transform: scale(.97); }
+  button:disabled { opacity: .5; }
+  .err { color: #ff8a8a; min-height: 22px; margin-top: 10px; font-size: 15px; }
+
+  header { padding: 10px 14px 0; display: flex; align-items: center; gap: 10px; }
+  header .topic { flex: 1; font-size: 14px; opacity: .85; }
+  header .topic b { display: block; font-size: 17px; opacity: 1; }
+  .brain { text-align: right; font-size: 12px; opacity: .9; }
+  .brain .bar { width: 96px; height: 10px; background: #23305f; border-radius: 6px; overflow: hidden; margin-top: 4px; }
+  .brain .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #b9ff66, #5cf2ff); transition: width .6s; }
+  #world { width: 100%; height: 190px; display: block; }
+  #panel { flex: 1; display: flex; flex-direction: column; min-height: 0; background: #141d40; border-radius: 22px 22px 0 0; }
+  #chat { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .m { max-width: 85%; padding: 10px 13px; border-radius: 16px; font-size: 16px; line-height: 1.35; white-space: pre-wrap; word-wrap: break-word; }
+  .m.bot { background: #23305f; align-self: flex-start; border-bottom-left-radius: 4px; }
+  .m.me { background: #ffd23f; color: #1d2433; align-self: flex-end; border-bottom-right-radius: 4px; }
+  .m.sys { align-self: center; background: none; opacity: .7; font-size: 13px; text-align: center; }
+  #composer { display: flex; gap: 8px; padding: 10px; border-top: 1px solid #23305f; align-items: flex-end; }
+  #composer textarea { resize: none; height: 54px; font-size: 16px; padding: 12px; }
+  #composer button { height: 54px; padding: 0 18px; }
+  .count { font-size: 11px; opacity: .6; text-align: right; padding: 0 14px 6px; }
+  .toast { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); background: #ff5a5f; color: #fff; padding: 12px 16px; border-radius: 12px; font-weight: 600; z-index: 9; max-width: 90%; text-align: center; display: none; }
+  .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 10px; }
+  .big { font-size: 26px; font-weight: 800; }
+  .card { background: #23305f; border-radius: 16px; padding: 14px 16px; width: 100%; text-align: left; }
+  .card .q { font-weight: 700; font-size: 18px; margin-bottom: 8px; }
+  .ok { color: #7dff9a; } .no { color: #ff8a8a; }
+  #review { margin: 12px 12px 0; background: #2a1f3f; border: 2px solid #ff8a8a55; border-radius: 16px; padding: 10px 14px; max-height: 34%; overflow-y: auto; font-size: 14px; }
+  #review b { display: block; margin-bottom: 6px; font-size: 15px; }
+  .qrow { display: flex; gap: 8px; padding: 5px 0; border-top: 1px solid #ffffff14; line-height: 1.3; }
+  .qrow:first-of-type { border-top: 0; }
+  .qrow span:first-child { flex: none; }
+  #raceView { overflow-y: auto; justify-content: flex-start; }
+  #raceView > :first-child { margin-top: auto; } #raceView > :last-child { margin-bottom: auto; }
+  #review { flex: none; }
+  #raceView .card .qrow { font-size: 15px; }
+  .grow { background: #1f4d36; color: #b9ffcf; border-radius: 12px; padding: 8px 12px; font-weight: 700; }
+  .score { font-size: 56px; font-weight: 900; color: #ffd23f; line-height: 1; }
+</style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+
+<!-- 1. Тіркелу -->
+<section class="screen" id="join">
+  <div id="joinBot"></div>
+  <h1>Робот Арена</h1>
+  <p>Өз роботыңды үйрет — жарыста жеңсін!</p>
+  <div id="roomTag" style="margin:-10px 0 18px;font-weight:800;color:#ffd23f"></div>
+  <input id="name" placeholder="Атың мен тегің" autocomplete="off" maxlength="24">
+  <button id="joinBtn" style="width:100%;margin-top:12px">Кіру ➜</button>
+  <div class="err" id="joinErr"></div>
+</section>
+
+<!-- 2. Негізгі экран -->
+<section class="screen" id="main">
+  <header>
+    <div class="topic"><span id="who"></span><b id="topicName">Күте тұр…</b></div>
+    <div class="brain">Робот миы: <span id="brainNum">0</span>%<div class="bar"><i id="brainBar"></i></div></div>
+  </header>
+  <div id="world"></div>
+  <div id="panel">
+    <div id="teachView" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div id="review" style="display:none"></div>
+      <div id="chat"></div>
+      <div class="count" id="count"></div>
+      <div id="composer">
+        <textarea id="msg" placeholder="Роботқа өз сөзіңмен түсіндір…" maxlength="300"></textarea>
+        <button id="send">➤</button>
+      </div>
+    </div>
+    <div id="waitView" class="center" style="display:none">
+      <div class="big">⏳ Күте тұр</div>
+      <div>Мұғалім тақырыпты жақында ашады. Роботың сені күтіп тұр!</div>
+    </div>
+    <div id="raceView" class="center" style="display:none"></div>
+  </div>
+</section>
+
+<script type="module">
+import * as THREE from 'three';
+import { makeRobot, animateRobot } from './robot3d.js';
+import { makeRoom, makeLights, makeArena } from './world3d.js';
+const $ = id => document.getElementById(id);
+const ROOM = (new URLSearchParams(location.search).get('room') || '').trim();
+if (!ROOM) location.replace('/');
+const KEY_ME = 'ra_me_' + ROOM, KEY_CHAT = 'ra_chat_' + ROOM;
+let me = JSON.parse(localStorage.getItem(KEY_ME) || 'null');
+let S = null, brain = 0, glow = 0, happyT = 0;
+
+function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = 'none', 3200); }
+async function api(url, data) {
+  if (!data) url += (url.includes('?') ? '&' : '?') + 'room=' + encodeURIComponent(ROOM);
+  const r = await fetch(url, data ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ room: ROOM, ...data }) } : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Қате');
+  return j;
+}
+
+// ---- Тіркелу ----
+$('joinBtn').onclick = async () => {
+  $('joinErr').textContent = '';
+  try {
+    const j = await api('/api/join', { name: $('name').value });
+    me = { pid: j.pid, name: j.name, color: j.color };
+    localStorage.setItem(KEY_ME, JSON.stringify(me));
+    localStorage.removeItem(KEY_CHAT);
+    enter();
+  } catch (e) { $('joinErr').textContent = e.message; }
+};
+$('name').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
+$('roomTag').textContent = '🎮 Ойын коды: ' + ROOM;
+fetch('/api/room?code=' + encodeURIComponent(ROOM)).then(r => { if (r.status === 404) { $('joinErr').textContent = 'Мұндай кодпен ойын жоқ. Мұғалімнен кодты қайта сұра.'; $('joinBtn').disabled = true; } });
+
+async function enter() {
+  try {
+    const j = await api('/api/me?pid=' + me.pid);
+    brain = j.brain; me.color = j.color;
+    if (!localStorage.getItem(KEY_CHAT)) {
+      chat = j.notes.map(n => ({ who: 'me', t: n }));
+      saveChat();
+    }
+  } catch { localStorage.removeItem(KEY_ME); me = null; show('join'); return; }
+  $('who').textContent = '👋 ' + me.name;
+  show('main'); renderChat(); updateBrain(); connect();
+}
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  if (id === 'main') { if (joinView) joinView.stop = true; if (!world) makeWorld(); }
+  if (id === 'join' && !joinView) makeJoinView();
+}
+
+// ---- Чат ----
+let chat = JSON.parse(localStorage.getItem(KEY_CHAT) || '[]');
+function saveChat() { localStorage.setItem(KEY_CHAT, JSON.stringify(chat.slice(-80))); }
+function addMsg(who, t) { chat.push({ who, t }); saveChat(); renderChat(); }
+function renderChat() {
+  const box = $('chat'); box.innerHTML = '';
+  const first = document.createElement('div'); first.className = 'm bot';
+  first.textContent = S && S.topic ? `Сәлем! Мен сенің роботыңмын 🤖 Маған «${S.topic.title}» туралы үйрет. Қарапайым сөзбен, мысалмен түсіндір!` : 'Сәлем! Мен сенің роботыңмын 🤖';
+  box.appendChild(first);
+  for (const m of chat) { const d = document.createElement('div'); d.className = 'm ' + m.who; d.textContent = m.t; box.appendChild(d); }
+  box.scrollTop = box.scrollHeight;
+  const mine = chat.filter(m => m.who === 'me').length;
+  $('count').textContent = mine ? `Үйреткен хабарлама: ${mine}` : '';
+}
+function updateBrain() { $('brainNum').textContent = brain; $('brainBar').style.width = brain + '%'; }
+
+// Көшіріп қоюға тыйым
+$('msg').addEventListener('paste', e => { e.preventDefault(); toast('📋 Көшіріп қоюға болмайды! Роботқа өз сөзіңмен жаз ✍️'); });
+$('msg').addEventListener('drop', e => e.preventDefault());
+$('send').onclick = async () => {
+  const text = $('msg').value.trim(); if (!text) return;
+  $('send').disabled = true;
+  try {
+    const before = brain;
+    const j = await api('/api/teach', { pid: me.pid, text });
+    addMsg('me', text); $('msg').value = '';
+    brain = j.brain; updateBrain(); if (brain > before) { glow = 1; happyT = 2.5; }
+    setTimeout(() => addMsg('bot', j.reply), 450);
+  } catch (e) { toast(e.message); }
+  $('send').disabled = false;
+};
+
+// ---- Нақты уақыт ----
+function connect() {
+  const es = new EventSource('/api/events?room=' + encodeURIComponent(ROOM));
+  es.onmessage = ev => { S = JSON.parse(ev.data); render(); };
+  es.onerror = async () => { es.close(); const r = await fetch('/api/room?code=' + ROOM).catch(() => null); if (r && r.status === 404) { localStorage.removeItem(KEY_ME); location.replace('/?gone=1'); return; } setTimeout(connect, 2000); };
+}
+let lastPhase = null;
+function render() {
+  const mine = S.players.find(p => p.id === me.pid);
+  if (!mine) { localStorage.removeItem(KEY_ME); localStorage.removeItem(KEY_CHAT); me = null; show('join'); return; }
+  brain = mine.brain; updateBrain();
+  $('topicName').textContent = S.topic ? 'Тақырып: ' + S.topic.title : 'Күте тұр…';
+  const ph = S.phase;
+  $('teachView').style.display = ph === 'teach' ? 'flex' : 'none';
+  $('waitView').style.display = ph === 'lobby' ? 'flex' : 'none';
+  $('raceView').style.display = (ph === 'race' || ph === 'done') ? 'flex' : 'none';
+  if (ph !== lastPhase && ph === 'teach') renderChat();
+  lastPhase = ph;
+  if (ph === 'teach') { renderReview(mine); ensureGuide(); }
+  if (ph === 'race') renderRace(mine);
+  if (ph === 'done') renderDone(mine);
+}
+function renderRace(mine) {
+  const v = $('raceView'); v.innerHTML = '';
+  const r = S.race; if (!r) return;
+  const h = el('div', 'big', '🏁 Жарыс жүріп жатыр!'); v.appendChild(h);
+  v.appendChild(el('div', '', `${S.round}-раунд · Сұрақ ${r.i + 1} / ${S.topic.count}`));
+  const c = el('div', 'card'); c.appendChild(el('div', 'q', r.q));
+  const L = mine.last;
+  if (!L || L.thinking) c.appendChild(el('div', '', '🤔 Роботың ойланып жатыр…'));
+  else {
+    c.appendChild(el('div', '', '🤖 «' + L.answer + '»'));
+    c.appendChild(el('div', L.correct ? 'ok' : 'no', L.correct ? '✅ Дұрыс! Роботың алға жүрді' : '❌ Роботың сүрінді'));
+  }
+  v.appendChild(c);
+  v.appendChild(el('div', '', 'Ұпай:')); v.appendChild(el('div', 'score', String(mine.score)));
+}
+// Жарыстан кейін: роботтың сүрінген сұрақтары
+function resultRows(mine, onlyFailed) {
+  const frag = document.createDocumentFragment();
+  (S.topic.questions || []).forEach((q, i) => {
+    const r = mine.res ? mine.res[i] : null;
+    if (onlyFailed && r !== false) return;
+    const row = el('div', 'qrow'); row.appendChild(el('span', '', r === true ? '✅' : r === false ? '❌' : '⏸')); row.appendChild(el('span', '', q));
+    frag.appendChild(row);
+  });
+  return frag;
+}
+function renderReview(mine) {
+  const box = $('review');
+  if (!S.round || !mine.res || !S.topic.questions) { box.style.display = 'none'; return; }
+  const failed = mine.res.filter(r => r === false).length;
+  box.innerHTML = '';
+  if (!failed) { box.style.display = 'block'; box.style.borderColor = '#7dff9a55'; box.appendChild(el('b', '', `🏆 ${S.round}-раундта роботың барлық сұраққа жауап берді! Мысалдарды көбейтіп, одан да мықты ет.`)); return; }
+  box.style.display = 'block'; box.style.borderColor = '';
+  box.appendChild(el('b', '', `🔍 ${S.round}-раундта роботың мына ${failed} сұрақта сүрінді. Неге? Роботқа дұрыстап үйрет:`));
+  box.appendChild(resultRows(mine, true));
+}
+let guideBusy = false;
+async function ensureGuide() {
+  if (!S.topic || guideBusy) return;
+  const key = me.pid + '|' + S.topic.title + '|' + S.round;
+  if (localStorage.getItem('ra_gkey') === key) return;
+  guideBusy = true;
+  try { const j = await api('/api/guide', { pid: me.pid }); localStorage.setItem('ra_gkey', key); addMsg('bot', j.text); }
+  catch {} finally { guideBusy = false; }
+}
+function renderDone(mine) {
+  const v = $('raceView'); v.innerHTML = '';
+  const sorted = [...S.players].sort((a, b) => b.score - a.score);
+  const place = sorted.findIndex(p => p.id === me.pid) + 1;
+  const medal = place === 1 ? '🥇' : place === 2 ? '🥈' : place === 3 ? '🥉' : '🏅';
+  v.appendChild(el('div', 'score', medal));
+  v.appendChild(el('div', 'big', `${place}-орын!`));
+  v.appendChild(el('div', '', `Роботың ${S.topic.count} сұрақтың ${mine.score}-іне жауап берді`));
+  if (mine.prev != null) {
+    const d = mine.score - mine.prev;
+    v.appendChild(el('div', 'grow', d > 0 ? `📈 Роботың өсті: ${mine.prev} → ${mine.score}` : d === 0 ? `Өткен раундпен тең: ${mine.score}. Мысалдарды өзгертіп көр!` : `Өткен раундта ${mine.prev} еді. Не өзгерді? Ойланып көр 🤔`));
+  }
+  const c = el('div', 'card'); c.appendChild(el('div', 'q', 'Роботыңның нәтижесі:')); c.appendChild(resultRows(mine, false)); v.appendChild(c);
+  const failed = (mine.res || []).filter(r => r === false).length;
+  v.appendChild(el('div', '', failed ? '❌ белгісі бар сұрақтарға роботың неге жауап бере алмады? Келесі раундта түзетесің!' : 'Сен ең үздік ұстазсың! 🎉'));
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+// ---- 3D робот әлемі ----
+let world = null;
+function makeWorld() {
+  const box = $('world');
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  box.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xeaf1fb);
+  makeLights(scene, 7); const room = makeRoom(scene, { w: 8, d: 6, mini: true });
+  const arena = makeArena(scene, { mini: true }); arena.visible = false;
+  const lane = new THREE.Mesh(new THREE.PlaneGeometry(16, 1.4), new THREE.MeshStandardMaterial({ color: 0xe2735b, roughness: 0.9 }));
+  lane.rotation.x = -Math.PI / 2; lane.position.set(0, 0.01, 0.2); lane.receiveShadow = true; arena.add(lane);
+  const cam = new THREE.PerspectiveCamera(40, 2, 0.1, 50);
+  cam.position.set(0, 2.1, 3.9); cam.lookAt(0, 0.75, -0.3);
+  const R = makeRobot(me.color); scene.add(R);
+  world = { renderer, scene, cam, R, tx: 0, tz: 0.5, pause: 0, room, arena };
+  const fit = () => { const w = box.clientWidth, h = box.clientHeight; if (!w) return; renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  addEventListener('resize', fit); world.fit = fit; fit();
+}
+const clk = new THREE.Clock();
+function frame() {
+  requestAnimationFrame(frame);
+  if (!world) return;
+  const dt = Math.min(0.05, clk.getDelta()), t = clk.elapsedTime;
+  if (world.renderer.domElement.width === 0 || world.lastW !== $('world').clientWidth) { world.fit(); world.lastW = $('world').clientWidth; }
+  const R = world.R, u = R.userData;
+  const ph = S && S.phase, mine = S && S.players.find(p => p.id === me.pid);
+  const inArena = ph === 'race' || ph === 'done';
+  if (world.arena.visible !== inArena) {
+    world.arena.visible = inArena; world.room.group.visible = !inArena;
+    world.scene.background = new THREE.Color(inArena ? 0x9fd4ff : 0xeaf1fb);
+    R.position.set(0, 0, 0.2); world.tx = 0; world.tz = 0.2;
+  }
+  if (inArena) world.arena.tick(t, ph === 'done' ? 1 : 0.4);
+  let mood = 'ok';
+  if (ph === 'race' && mine && mine.last && !mine.last.thinking) mood = mine.last.correct ? 'happy' : 'sad';
+  else if (ph === 'race') mood = 'think';
+  else if (ph === 'done') mood = 'happy';
+  else if (happyT > 0) { mood = 'happy'; happyT -= dt; }
+  if (mood === 'sad' && u.mood !== 'sad') u.shake = 1;
+  u.mood = mood; u.brain = brain;
+  if (glow > 0) { u.glowV = 1; glow = 0; }
+  let moving = false;
+  if (ph !== 'race' || mood === 'happy') {
+    if (world.pause > 0) { world.pause -= dt; }
+    else {
+      const dx = world.tx - R.position.x, dz = world.tz - R.position.z, d = Math.hypot(dx, dz);
+      if (d < 0.05) { world.tx = -1.7 + Math.random() * 3.4; world.tz = inArena ? 0.2 : -0.9 + Math.random() * 1.9; if (Math.random() < 0.5) world.pause = 1 + Math.random() * 2; }
+      else { const st = Math.min(d, (mood === 'happy' ? 1.6 : 0.8) * dt); R.position.x += dx / d * st; R.position.z += dz / d * st; turn(R, Math.atan2(dx, dz), dt); moving = true; }
+    }
+  }
+  if (!moving) turn(R, Math.atan2(world.cam.position.x - R.position.x, world.cam.position.z - R.position.z), dt);
+  u.walk += ((moving ? 1 : 0) - u.walk) * Math.min(1, dt * 8);
+  animateRobot(R, dt, t);
+  world.renderer.render(world.scene, world.cam);
+}
+function turn(R, ang, dt) { let a = ang - R.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); R.rotation.y += a * Math.min(1, dt * 6); }
+
+// Тіркелу бетіндегі робот
+let joinView = null;
+function makeJoinView() {
+  const box = $('joinBot');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(220, 220); renderer.outputColorSpace = THREE.SRGBColorSpace;
+  box.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8899cc, 2.2));
+  const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(2, 4, 5); scene.add(dl);
+  const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 20); cam.position.set(0, 1.1, 3.6); cam.lookAt(0, 0.85, 0);
+  const R = makeRobot('#7b61ff'); R.userData.mood = 'happy'; R.userData.brain = 30; scene.add(R);
+  const c = new THREE.Clock();
+  joinView = { stop: false };
+  (function f() {
+    if (joinView.stop) { renderer.dispose(); return; }
+    requestAnimationFrame(f);
+    const t = c.getElapsedTime(); R.rotation.y = Math.sin(t * 0.8) * 0.5;
+    animateRobot(R, 1 / 60, t); renderer.render(scene, cam);
+  })();
+}
+
+if (me) enter(); else show('join');
+// Сайт тегін хостингте «ұйықтап» қалмауы үшін әр 4 минут сайын белгі береміз (сабақ кезінде ойын өшпейді)
+setInterval(() => fetch('/api/room?code=' + encodeURIComponent(ROOM)).catch(() => {}), 4 * 60 * 1000);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
